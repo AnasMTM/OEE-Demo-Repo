@@ -1,0 +1,27 @@
+{
+  "name": "oee-monitor",
+  "version": "2.0.0",
+  "description": "Industrial OEE Monitor — real-time plant equipment timers, isolated multi-branch tracking, and visual OEE analytics",
+  "private": true,
+  "main": "src/server.cjs",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/server.cjs",
+    "start:open": "node src/server.cjs --open",
+    "start:network": "OEE_HOST=0.0.0.0 node src/server.cjs",
+    "start:linux": "./start-oee-monitor.sh",
+    "start:linux:network": "./start-on-plant-network.sh",
+    "check": "node --check src/server.cjs && node --check src/catalog.js && node --check public/analytics.js && node --check public/app.js",
+    "test": "node tests/api.test.mjs"
+  },
+  "keywords": [
+    "oee",
+    "manufacturing",
+    "industrial",
+    "downtime",
+    "analytics",
+    "sqlite"
+  ]
+}

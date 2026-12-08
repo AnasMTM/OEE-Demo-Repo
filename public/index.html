@@ -1,0 +1,984 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Industrial OEE Monitor for manufacturing lines — real-time operator timers, downtime tracking, product run inputs, multi-branch analytics, and daily OEE reporting.">
+  <title>OEE Monitor — Plant Equipment &amp; Production Analytics</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="topbar">
+      <button type="button" class="brand" id="brand-home" aria-label="OEE Monitor home">
+        <span class="brand-mark" data-icon="pulse"></span>
+        <span>OEE Monitor<span class="brand-sub" id="brand-subtitle">Plant Operations</span></span>
+      </button>
+      <nav class="top-nav" id="top-nav" aria-label="Main navigation" hidden>
+        <button type="button" id="nav-equipment" aria-current="page"><span data-icon="grid"></span>Equipment</button>
+        <button type="button" id="nav-timeline"><span data-icon="timeline"></span>Timeline</button>
+        <button type="button" id="nav-report"><span data-icon="chart"></span>Analytics</button>
+        <button type="button" id="nav-scoreboard"><span data-icon="tv"></span>Scoreboard</button>
+        <button type="button" id="nav-admin"><span data-icon="users"></span>Admin</button>
+      </nav>
+      <nav class="top-nav" id="root-nav" aria-label="HQ navigation" hidden>
+        <button type="button" id="rnav-overview" aria-current="page"><span data-icon="building"></span>All Production</button>
+        <button type="button" id="rnav-timeline"><span data-icon="timeline"></span>Plant Timeline</button>
+        <button type="button" id="rnav-analytics"><span data-icon="chart"></span>Analytics &amp; TEEP</button>
+        <button type="button" id="rnav-pivot"><span data-icon="pivot"></span>Pivot Table</button>
+      </nav>
+      <nav class="top-nav" id="op-nav" aria-label="Operator navigation" hidden>
+        <button type="button" id="onav-equipment" aria-current="page"><span data-icon="grid"></span>Machine Timer</button>
+        <button type="button" id="onav-scoreboard"><span data-icon="tv"></span>Andon Scoreboard</button>
+      </nav>
+      <div class="topbar-right">
+        <div class="running-count" id="running-count" hidden><span class="dot"></span><span id="running-text">0 active timers</span></div>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Toggle light / dark mode" data-icon="moon"></button>
+        <div class="account-menu" id="account-menu" hidden>
+          <span class="account-pill" id="account-pill"><span id="account-name"></span></span>
+          <button type="button" class="button" id="sign-out">Sign out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="auth-wrap" id="auth-screen" aria-labelledby="auth-title">
+      <div class="panel auth-screen">
+        <div class="auth-badge-row">
+          <span class="auth-emblem" data-icon="pulse"></span>
+          <div>
+            <h2 id="auth-title">OEE Monitor</h2>
+          </div>
+        </div>
+        <p id="auth-description">Connecting to the shared plant time log…</p>
+        <form id="auth-form" hidden>
+          <label class="field" id="auth-username-field">Username
+            <input id="auth-username" autocomplete="username" autocapitalize="off" maxlength="32" placeholder="Enter your username" required>
+          </label>
+          <label class="field">Password
+            <input type="password" id="auth-password" autocomplete="current-password" maxlength="128" placeholder="Enter password" required>
+          </label>
+          <label class="field" id="auth-confirm-field" hidden>Confirm password
+            <input type="password" id="auth-confirm" autocomplete="new-password" maxlength="128" placeholder="Re-enter password">
+          </label>
+          <button type="submit" class="button primary" id="auth-submit">Sign in</button>
+        </form>
+        <p class="form-error" id="auth-error" role="alert" hidden></p>
+        <button type="button" class="button" id="auth-retry" hidden>Try again</button>
+      </div>
+      <div class="auth-highlights" aria-label="System capabilities">
+        <div class="auth-chip"><strong>Andon Scoreboard</strong>Real-time wall-display status, target vs actual &amp; downtime alerts.</div>
+        <div class="auth-chip"><strong>OEE, TEEP &amp; Losses</strong>Six Big Losses, Hidden Factory, Dual-Axis Pareto &amp; Pivot analytics.</div>
+        <div class="auth-chip"><strong>Multi-Line Timeline</strong>Synchronized plant state timelines across isolated branches.</div>
+      </div>
+    </section>
+
+    <div id="app-screen" hidden>
+      <div class="page-head">
+        <div>
+          <h1 id="page-title">Equipment tracker</h1>
+          <p id="page-description">Record production, downtime, and output for each machine.</p>
+        </div>
+        <div class="date-tools" id="date-tools" aria-label="Work date and range controls">
+          <div class="range-picker" id="range-picker" hidden>
+            <select id="analytics-range-preset" aria-label="Analytics time range">
+              <option value="1">Selected Day (1d)</option>
+              <option value="7" selected>Last 7 Days</option>
+              <option value="14">Last 14 Days</option>
+              <option value="30">Last 30 Days</option>
+              <option value="custom">Custom Dates…</option>
+            </select>
+            <div class="custom-start-wrap" id="custom-start-wrap" hidden>
+              <span class="range-sep">From</span>
+              <input id="range-start-date" type="date" aria-label="Range start date">
+            </div>
+          </div>
+          <div class="date-control">
+            <button type="button" id="previous-date" title="Previous date" aria-label="Previous date" data-icon="left"></button>
+            <input id="work-date" type="date" aria-label="Work date">
+            <button type="button" id="next-date" title="Next date" aria-label="Next date" data-icon="right"></button>
+          </div>
+          <button type="button" class="button" id="today">Today</button>
+        </div>
+      </div>
+
+      <div id="storage-alert" class="flag" role="alert" hidden></div>
+
+      <!-- Equipment View -->
+      <div class="layout" id="equipment-view">
+        <aside class="panel roster" aria-labelledby="roster-title">
+          <div class="roster-head">
+            <div class="roster-title">
+              <h2 id="roster-title">Equipment</h2>
+              <span class="total-badge" id="equipment-count">0</span>
+            </div>
+            <div class="search" id="roster-search-wrap">
+              <span data-icon="search"></span>
+              <input id="equipment-search" type="search" placeholder="Search name, ID, or group" aria-label="Find equipment" autocomplete="off">
+            </div>
+            <div class="roster-filters" id="roster-filters" role="group" aria-label="Filter equipment status">
+              <button type="button" class="filter-pill" data-status-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="filter-pill" data-status-filter="active" aria-pressed="false">Active</button>
+              <button type="button" class="filter-pill" data-status-filter="idle" aria-pressed="false">Idle</button>
+            </div>
+          </div>
+          <div class="roster-list" id="equipment-list"></div>
+        </aside>
+
+        <section class="detail" aria-label="Selected equipment">
+          <section class="panel device" id="device"></section>
+          <div class="metrics" id="metrics" aria-label="Equipment OEE metrics"></div>
+          <section class="panel records" id="records">
+            <nav class="record-tabs" id="record-tabs" aria-label="Equipment records">
+              <button type="button" id="tab-log" aria-pressed="true">Time log</button>
+              <button type="button" id="tab-inputs" aria-pressed="false">Production inputs</button>
+            </nav>
+            <div id="record-body"></div>
+          </section>
+          <section class="panel target-panel" id="operator-target-panel" hidden aria-label="Today's production target">
+            <div id="operator-target-body"></div>
+          </section>
+        </section>
+      </div>
+
+      <!-- Multi-Line Plant Timeline View (Concept: Vorne XL Timeline) -->
+      <section class="analytics-stack" id="timeline-view" aria-label="Multi-line plant production state timeline" hidden>
+        <section class="panel timeline-toolbar-panel">
+          <div class="timeline-toolbar">
+            <div class="timeline-toolbar-left">
+              <span class="builtin-pill"><strong>Production State</strong><span>Built-In View</span></span>
+              <select class="report-filter" id="timeline-scope-filter" aria-label="Filter timeline lines">
+                <option value="all">All lines</option>
+              </select>
+              <div class="timeline-legend compact">
+                <span class="legend-item"><span class="legend-swatch state-run"></span>Running</span>
+                <span class="legend-item"><span class="legend-swatch state-down"></span>Down (Unplanned)</span>
+                <span class="legend-item"><span class="legend-swatch state-changeover"></span>Changeover / Setup</span>
+                <span class="legend-item"><span class="legend-swatch state-planned"></span>Planned Stop</span>
+                <span class="legend-item"><span class="legend-swatch state-rem"></span>Unlogged / Remaining</span>
+              </div>
+            </div>
+            <div class="timeline-toolbar-right">
+              <div class="zoom-controls" role="group" aria-label="Timeline zoom and pan">
+                <button type="button" class="icon-button" id="tl-zoom-in" title="Zoom in" aria-label="Zoom in"><span data-icon="zoomIn"></span></button>
+                <button type="button" class="icon-button" id="tl-zoom-out" title="Zoom out" aria-label="Zoom out"><span data-icon="zoomOut"></span></button>
+                <button type="button" class="icon-button" id="tl-pan-left" title="Pan earlier" aria-label="Pan earlier"><span data-icon="left"></span></button>
+                <button type="button" class="icon-button" id="tl-pan-right" title="Pan later" aria-label="Pan later"><span data-icon="right"></span></button>
+                <button type="button" class="button sm" id="tl-zoom-reset">Fit shift</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel plant-timeline-panel" aria-labelledby="plant-timeline-heading">
+          <div class="panel-title compact-title">
+            <div>
+              <h2 id="plant-timeline-heading">Synchronized Line Timeline</h2>
+              <p id="plant-timeline-subtitle">Hover or click any segment to inspect state duration, operator attribution, and shift notes.</p>
+            </div>
+            <span class="mono field-hint" id="plant-timeline-window"></span>
+          </div>
+          <div class="plant-timeline-canvas" id="plant-timeline-canvas"></div>
+          <div class="timeline-inspector" id="timeline-inspector" hidden></div>
+        </section>
+      </section>
+
+      <!-- Shop-Floor Andon / Scoreboard TV View (Concepts: Running Normally & Down Alert) -->
+      <section class="analytics-stack" id="scoreboard-view" aria-label="Shop-floor Andon scoreboard display" hidden>
+        <section class="panel scoreboard-controls-bar" id="scoreboard-controls">
+          <div class="scoreboard-controls-left">
+            <label class="inline-select">
+              <span>Line / Machine</span>
+              <select id="sb-machine" aria-label="Select machine for scoreboard"></select>
+            </label>
+            <label class="check-field sb-cycle-toggle">
+              <input type="checkbox" id="sb-autocycle">Auto-cycle lines (15s)
+            </label>
+          </div>
+          <div class="scoreboard-controls-right">
+            <div id="sb-quick-actions" class="row-actions"></div>
+            <button type="button" class="button sm" id="sb-fullscreen"><span data-icon="expand"></span>Fullscreen TV</button>
+          </div>
+        </section>
+
+        <div class="andon-stage" id="andon-stage">
+          <div class="andon-bezel" id="andon-bezel"></div>
+        </div>
+      </section>
+
+      <!-- OEE Report & Analytics Hub (All Production & KPIs, Advanced Analytics, Downtime & Losses, TEEP, Pivot Table) -->
+      <section class="analytics-stack" id="report-view" aria-label="OEE Analytics and Reports Hub" hidden>
+        <div class="analytics-subnav-bar">
+          <nav class="analytics-subnav" id="analytics-subnav" aria-label="Analytics sections">
+            <button type="button" data-atab="overview" aria-pressed="true"><span data-icon="grid"></span>All Production &amp; KPIs</button>
+            <button type="button" data-atab="advanced" aria-pressed="false"><span data-icon="spark"></span>Advanced Analytics</button>
+            <button type="button" data-atab="downtime" aria-pressed="false"><span data-icon="alert"></span>Downtime &amp; Losses</button>
+            <button type="button" data-atab="teep" aria-pressed="false"><span data-icon="factory"></span>TEEP (Hidden Factory)</button>
+            <button type="button" data-atab="pivot" aria-pressed="false"><span data-icon="pivot"></span>Pivot Table</button>
+          </nav>
+          <div class="analytics-scope-controls">
+            <select class="report-filter" id="analytics-scope-branch" aria-label="Filter branch" hidden>
+              <option value="">All branches</option>
+            </select>
+            <select class="report-filter" id="analytics-scope-asset" aria-label="Filter equipment">
+              <option value="">All machines</option>
+            </select>
+            <span class="period-chip mono" id="analytics-period-label"></span>
+          </div>
+        </div>
+
+        <!-- Sub-Tab 1: All Production Tree Table & 8-Card KPI Dashboards -->
+        <div class="analytics-pane" id="apane-overview">
+          <div class="kpi-strip" id="report-kpis" aria-label="Plant daily OEE summary"></div>
+
+          <section class="panel floor-strip" id="floor-strip-panel" aria-labelledby="floor-heading">
+            <div class="floor-strip-head">
+              <h2 id="floor-heading">Live plant floor status</h2>
+              <div class="floor-summary-pills" id="floor-summary-pills"></div>
+            </div>
+            <div class="floor-grid" id="floor-grid"></div>
+          </section>
+
+          <section class="panel report" aria-labelledby="hierarchy-heading">
+            <div class="panel-title">
+              <div>
+                <h2 id="hierarchy-heading">All Production — Asset Hierarchy</h2>
+                <p id="hierarchy-subtitle">Expandable plant, group, and machine production state, counts, OEE, and run/stop times.</p>
+              </div>
+              <div class="panel-actions">
+                <button type="button" class="button sm" id="tree-expand-all">Expand all</button>
+                <button type="button" class="button sm" id="tree-collapse-all">Collapse all</button>
+                <button type="button" class="button sm" id="print-report"><span data-icon="print"></span>Print</button>
+                <button type="button" class="button sm primary" id="export-report"><span data-icon="download"></span>Export CSV</button>
+              </div>
+            </div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="All Production hierarchy table">
+              <table class="tree-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Asset Name</th>
+                    <th scope="col">Production State</th>
+                    <th scope="col">Reason</th>
+                    <th scope="col">Part / Product</th>
+                    <th scope="col" class="num">OEE</th>
+                    <th scope="col" class="num">In Count</th>
+                    <th scope="col" class="num">Good Count</th>
+                    <th scope="col" class="num">Run Time</th>
+                    <th scope="col" class="num">Down Time</th>
+                    <th scope="col" class="num">Planned Stop</th>
+                  </tr>
+                </thead>
+                <tbody id="hierarchy-rows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="kpi-dashboard-section" aria-labelledby="kpi-dash-heading">
+            <div class="section-bar">
+              <div>
+                <h2 id="kpi-dash-heading">KPI Dashboards</h2>
+                <p class="field-hint" id="kpi-dash-subtitle">Comprehensive Vorne-style metric groups — Counts &amp; Speed, Cycles, Production Time, OEE, Six Big Losses, TEEP, and Targets.</p>
+              </div>
+              <span class="builtin-pill"><strong>XL KPI Group</strong><span>Built-In View</span></span>
+            </div>
+            <div class="kpi-groups-grid" id="kpi-groups-grid"></div>
+          </section>
+
+          <section class="panel report" id="daily-results-panel" aria-labelledby="report-table-heading">
+            <div class="panel-title">
+              <div>
+                <h2 id="report-table-heading">Daily equipment results</h2>
+                <p id="report-summary"></p>
+              </div>
+              <div class="panel-actions">
+                <select class="report-filter" id="report-filter" aria-label="Filter equipment group in report">
+                  <option value="all">All machines</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable OEE results table">
+              <table class="report-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Equipment</th>
+                    <th scope="col" class="num">Planned min</th>
+                    <th scope="col" class="num">Run time min</th>
+                    <th scope="col" class="num">Planned down</th>
+                    <th scope="col" class="num">Unplanned down</th>
+                    <th scope="col" class="num">Total down</th>
+                    <th scope="col" class="num">Availability</th>
+                    <th scope="col" class="num">Performance</th>
+                    <th scope="col" class="num">Quality</th>
+                    <th scope="col" class="num total">OEE</th>
+                  </tr>
+                </thead>
+                <tbody id="report-rows"></tbody>
+              </table>
+            </div>
+            <div class="report-foot">Run time equals planned production time minus planned and unplanned downtime. Active timers in progress are included live.</div>
+          </section>
+        </div>
+
+        <!-- Sub-Tab 2: Advanced Analytics (Built-In Views + Sparkline KPI Bar + Dynamic KPI Chart) -->
+        <div class="analytics-pane" id="apane-advanced" hidden>
+          <div class="advanced-toolbar">
+            <div class="view-picker" id="adv-view-picker">
+              <button type="button" class="view-picker-trigger" id="adv-view-trigger" aria-haspopup="listbox" aria-expanded="false">
+                <strong id="adv-view-label">Production Overview</strong>
+                <span class="view-picker-tag">Built-In View &#9662;</span>
+              </button>
+              <div class="view-picker-menu" id="adv-view-menu" hidden>
+                <div class="view-picker-search">
+                  <span data-icon="search"></span>
+                  <input type="search" id="adv-view-search" placeholder="Type to search views…" autocomplete="off" aria-label="Search built-in views">
+                </div>
+                <div class="view-picker-list" id="adv-view-list" role="listbox"></div>
+              </div>
+            </div>
+            <p class="field-hint" id="adv-compare-note">Select any KPI tile below to inspect its trajectory and linear trendline.</p>
+          </div>
+
+          <section class="panel adv-kpibar-panel">
+            <div class="adv-section-label"><span class="caret-mark">&#9698;</span>KPI Bar</div>
+            <div class="spark-kpi-bar" id="adv-kpi-bar"></div>
+          </section>
+
+          <section class="panel adv-chart-panel">
+            <div class="adv-chart-head">
+              <div class="adv-section-label"><span class="caret-mark">&#9698;</span>KPI Chart</div>
+              <div class="adv-chart-controls">
+                <div class="segmented" id="adv-granularity" role="group" aria-label="Chart granularity">
+                  <button type="button" data-gran="H" aria-pressed="false" title="Hourly (selected day)">H</button>
+                  <button type="button" data-gran="D" aria-pressed="true" title="Daily">D</button>
+                  <button type="button" data-gran="W" aria-pressed="false" title="Weekly">W</button>
+                </div>
+                <div class="segmented" id="adv-chart-style" role="group" aria-label="Chart display style">
+                  <button type="button" data-style="line" aria-pressed="true">Line</button>
+                  <button type="button" data-style="bar" aria-pressed="false">Bar</button>
+                </div>
+              </div>
+            </div>
+            <h3 class="adv-chart-title" id="adv-chart-title">OEE Trend</h3>
+            <div class="svg-chart-box tall" id="adv-kpi-chart-box"></div>
+            <div class="chart-legend-row center" id="adv-kpi-chart-legend"></div>
+          </section>
+        </div>
+
+        <!-- Sub-Tab 3: Downtime Pareto & Ranked Top Losses / Changeover Overview -->
+        <div class="analytics-pane" id="apane-downtime" hidden>
+          <section class="panel chart-panel" aria-labelledby="pareto-heading">
+            <div class="chart-head">
+              <div>
+                <h2 id="pareto-heading">What are the causes of my down time?</h2>
+                <p id="pareto-subtitle">Ranked stop causes by total lost duration with cumulative Pareto percentage curve.</p>
+              </div>
+              <div class="panel-actions">
+                <div class="segmented" id="pareto-phase" role="group" aria-label="Filter downtime phase">
+                  <button type="button" data-phase="all" aria-pressed="true">All stops</button>
+                  <button type="button" data-phase="unplanned" aria-pressed="false">Unplanned</button>
+                  <button type="button" data-phase="changeover" aria-pressed="false">Changeover</button>
+                  <button type="button" data-phase="planned" aria-pressed="false">Planned</button>
+                </div>
+                <div class="segmented" id="pareto-scope" role="group" aria-label="Downtime breakdown window">
+                  <button type="button" data-scope="window" aria-pressed="true">Period</button>
+                  <button type="button" data-scope="day" aria-pressed="false">Selected day</button>
+                </div>
+              </div>
+            </div>
+            <div class="svg-chart-box tall" id="pareto-chart-box"></div>
+            <div class="chart-legend-row center">
+              <span><span class="legend-swatch pareto-blue"></span>Duration</span>
+              <span><span class="legend-swatch pareto-line"></span>Cumulative Percent</span>
+            </div>
+          </section>
+
+          <section class="panel report" aria-labelledby="toploss-heading">
+            <div class="panel-title">
+              <div>
+                <h2 id="toploss-heading">Top Losses &amp; Changeover Overview</h2>
+                <p id="toploss-subtitle">Ranked loss events per work center compared against the immediately preceding period.</p>
+              </div>
+              <div class="panel-actions">
+                <div class="segmented" id="toploss-phase" role="group" aria-label="Filter top losses by phase">
+                  <button type="button" data-loss-phase="all" aria-pressed="true">All losses</button>
+                  <button type="button" data-loss-phase="changeover" aria-pressed="false">Changeover &amp; Setup</button>
+                  <button type="button" data-loss-phase="unplanned" aria-pressed="false">Breakdowns</button>
+                  <button type="button" data-loss-phase="planned" aria-pressed="false">Planned stops</button>
+                </div>
+              </div>
+            </div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Ranked top losses table">
+              <table class="toploss-table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="num">Rank</th>
+                    <th scope="col">Work Center</th>
+                    <th scope="col">Top Loss</th>
+                    <th scope="col">Lost Time</th>
+                    <th scope="col" class="num">Occurrences</th>
+                    <th scope="col" class="num">Loss %</th>
+                    <th scope="col" class="num">Trend</th>
+                    <th scope="col">Previous Lost Time</th>
+                  </tr>
+                </thead>
+                <tbody id="toploss-rows"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- Sub-Tab 4: TEEP (Hidden Factory) -->
+        <div class="analytics-pane" id="apane-teep" hidden>
+          <div class="teep-grid" id="teep-cards-grid"></div>
+
+          <section class="panel waterfall-panel" aria-labelledby="waterfall-heading">
+            <div class="chart-head">
+              <div>
+                <h2 id="waterfall-heading">Hidden Factory — 24-Hour Capacity Breakdown</h2>
+                <p id="waterfall-subtitle">How total calendar time divides between Fully Productive Time (TEEP), OEE Losses, and Schedule Loss.</p>
+              </div>
+              <span class="mono field-hint" id="waterfall-total"></span>
+            </div>
+            <div id="teep-waterfall-box"></div>
+          </section>
+
+          <section class="panel chart-panel" aria-labelledby="teep-trend-heading">
+            <div class="chart-head">
+              <div>
+                <h2 id="teep-trend-heading">How has my utilization changed over time?</h2>
+                <p id="teep-trend-subtitle">Click any TEEP or OEE card above to chart its trend over the selected period.</p>
+              </div>
+            </div>
+            <div class="svg-chart-box tall" id="teep-chart-box"></div>
+            <div class="chart-legend-row center" id="teep-chart-legend"></div>
+          </section>
+        </div>
+
+        <!-- Sub-Tab 5: Interactive Pivot Table -->
+        <div class="analytics-pane" id="apane-pivot" hidden>
+          <section class="panel pivot-panel" aria-labelledby="pivot-heading">
+            <div class="panel-title">
+              <div>
+                <h2 id="pivot-heading">Interactive Pivot Table</h2>
+                <p id="pivot-subtitle">Cross-tabulate OEE, counts, and run/down times across work centers, products, dates, days of week, or shift hours.</p>
+              </div>
+              <div class="panel-actions">
+                <button type="button" class="button sm primary" id="pivot-export"><span data-icon="download"></span>Export Pivot CSV</button>
+              </div>
+            </div>
+            <div class="pivot-toolbar">
+              <label class="pivot-control">
+                <span>Rows</span>
+                <select id="pivot-row-dim" aria-label="Pivot row dimension">
+                  <option value="hierarchy" selected>Equipment Hierarchy</option>
+                  <option value="machine">Machine</option>
+                  <option value="group">Equipment Group</option>
+                  <option value="product">Product</option>
+                  <option value="brand">Brand</option>
+                  <option value="activity">Loss Reason / Activity</option>
+                  <option value="dayOfWeek">Day of Week</option>
+                </select>
+              </label>
+              <label class="pivot-control">
+                <span>Columns</span>
+                <select id="pivot-col-dim" aria-label="Pivot column dimension">
+                  <option value="none">None (Totals only)</option>
+                  <option value="date" selected>Date (Daily)</option>
+                  <option value="dayOfWeek">Day of Week (Mon..Sun)</option>
+                  <option value="hour">Shift Hour (Selected Day)</option>
+                  <option value="group">Equipment Group</option>
+                  <option value="product">Product</option>
+                </select>
+              </label>
+              <div class="pivot-measures-wrap">
+                <span class="pivot-measures-label">Measures</span>
+                <div class="pivot-measures" id="pivot-measures" role="group" aria-label="Pivot table measures">
+                  <label class="measure-chip"><input type="checkbox" value="oee" checked>OEE</label>
+                  <label class="measure-chip"><input type="checkbox" value="good" checked>Good Count</label>
+                  <label class="measure-chip"><input type="checkbox" value="availability">Availability</label>
+                  <label class="measure-chip"><input type="checkbox" value="performance">Performance</label>
+                  <label class="measure-chip"><input type="checkbox" value="quality">Quality</label>
+                  <label class="measure-chip"><input type="checkbox" value="teep">TEEP</label>
+                  <label class="measure-chip"><input type="checkbox" value="inCount">In Count</label>
+                  <label class="measure-chip"><input type="checkbox" value="run">Run Time</label>
+                  <label class="measure-chip"><input type="checkbox" value="down">Down Time</label>
+                </div>
+              </div>
+              <label class="check-field pivot-totals-toggle">
+                <input type="checkbox" id="pivot-include-totals" checked>Include totals column
+              </label>
+            </div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Interactive pivot table results">
+              <div id="pivot-table-container"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Legacy trend container hooks kept cleanly inside overview for compatibility -->
+        <div hidden>
+          <div id="trend-range"><button type="button" data-days="7" aria-pressed="true">7 days</button><button type="button" data-days="14" aria-pressed="false">14 days</button></div>
+          <div id="trend-chart-box"></div>
+          <div id="trend-legend"></div>
+        </div>
+      </section>
+
+      <!-- Main Admin Branch Overview View (Overview & Analysis Only) -->
+      <section class="analytics-stack" id="root-view" aria-label="Branch OEE overview" hidden>
+        <section class="panel trial-banner" id="trial-banner" hidden aria-label="Trial accounts guide">
+          <div class="trial-banner-body">
+            <div>
+              <strong class="trial-banner-title">Trial Environment Ready (HQ Admin &amp; Sub-Branch)</strong>
+              <p class="field-hint" id="trial-banner-text">Main Admin (<code>admin</code>) is overview &amp; analysis only. Use the top tabs to explore <strong>All Production</strong>, <strong>Plant Timeline</strong>, <strong>Analytics &amp; TEEP</strong>, and <strong>Pivot Table</strong> across all branches — or sign in as <code>trial-admin</code>, <code>trial-op1</code>, or <code>trial-op2</code> to operate <strong>Trial Branch</strong>.</p>
+            </div>
+            <button type="button" class="icon-button" id="dismiss-trial-banner" aria-label="Dismiss trial guide" title="Dismiss" data-icon="close"></button>
+          </div>
+        </section>
+
+        <div class="kpi-strip" id="root-kpis" aria-label="Enterprise plant totals"></div>
+
+        <section class="panel report" aria-labelledby="root-hierarchy-heading">
+          <div class="panel-title">
+            <div>
+              <h2 id="root-hierarchy-heading">All Production — Enterprise Hierarchy</h2>
+              <p id="root-hierarchy-subtitle">Real-time read-only status across all branches, departments, and machines.</p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="button sm" id="root-tree-expand">Expand all</button>
+              <button type="button" class="button sm" id="root-tree-collapse">Collapse all</button>
+              <button type="button" class="button sm primary" id="add-branch"><span data-icon="plus"></span>Add branch</button>
+            </div>
+          </div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Enterprise production hierarchy table">
+            <table class="tree-table">
+              <thead>
+                <tr>
+                  <th scope="col">Asset Name</th>
+                  <th scope="col">Production State</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col">Part / Product</th>
+                  <th scope="col" class="num">OEE</th>
+                  <th scope="col" class="num">In Count</th>
+                  <th scope="col" class="num">Good Count</th>
+                  <th scope="col" class="num">Run Time</th>
+                  <th scope="col" class="num">Down Time</th>
+                  <th scope="col" class="num">Planned Stop</th>
+                </tr>
+              </thead>
+              <tbody id="root-hierarchy-rows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="charts-deck">
+          <section class="panel chart-panel" aria-labelledby="root-trend-heading">
+            <div class="chart-head">
+              <div>
+                <h2 id="root-trend-heading">Multi-branch OEE trend</h2>
+                <p id="root-trend-subtitle">Daily weighted OEE across all plant branches.</p>
+              </div>
+              <div class="segmented" id="root-trend-range" role="group" aria-label="Branch trend window">
+                <button type="button" data-days="7" aria-pressed="true">7 days</button>
+                <button type="button" data-days="14" aria-pressed="false">14 days</button>
+              </div>
+            </div>
+            <div class="svg-chart-box" id="root-trend-box"></div>
+            <div class="chart-legend-row" id="root-trend-legend"></div>
+          </section>
+
+          <section class="panel chart-panel" aria-labelledby="root-compare-heading">
+            <div class="chart-head">
+              <div>
+                <h2 id="root-compare-heading">Branch OEE comparison</h2>
+                <p id="root-compare-subtitle">Select any branch to open its detailed read-only analysis modal.</p>
+              </div>
+            </div>
+            <div id="root-compare-box"></div>
+          </section>
+        </div>
+
+        <section class="panel report" aria-labelledby="branch-table-heading">
+          <div class="panel-title">
+            <div>
+              <h2 id="branch-table-heading">Branch OEE overview</h2>
+              <p id="branch-summary">Daily performance across all branches.</p>
+            </div>
+          </div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Branch OEE overview table">
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th scope="col">Branch</th>
+                  <th scope="col" class="num">Machines</th>
+                  <th scope="col" class="num">Active timers</th>
+                  <th scope="col" class="num">With OEE</th>
+                  <th scope="col" class="num">Availability</th>
+                  <th scope="col" class="num">Performance</th>
+                  <th scope="col" class="num">Quality</th>
+                  <th scope="col" class="num total">OEE</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="branch-rows"></tbody>
+            </table>
+          </div>
+          <div class="report-foot">Main Administrator access is <strong>overview and analysis only</strong>. Select <strong>Analysis</strong> on any branch or switch to <strong>Plant Timeline</strong>, <strong>Analytics &amp; TEEP</strong>, or <strong>Pivot Table</strong> above. Sign in with a branch sub-administrator account (such as <code>main-admin</code> or <code>trial-admin</code>) to operate branch lines.</div>
+        </section>
+      </section>
+
+      <!-- Administration View -->
+      <section id="admin-view" aria-label="Administration" hidden>
+        <section class="panel admin-panel" aria-labelledby="equipment-heading">
+          <div class="panel-title">
+            <div>
+              <h2 id="equipment-heading">Equipment catalog</h2>
+              <p id="equipment-summary">Loading equipment…</p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="button primary" id="add-equipment"><span data-icon="plus"></span>Add equipment</button>
+            </div>
+          </div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable equipment list">
+            <table class="equipment-table">
+              <thead>
+                <tr>
+                  <th scope="col">Equipment</th>
+                  <th scope="col">ID</th>
+                  <th scope="col">Group</th>
+                  <th scope="col">Output unit</th>
+                  <th scope="col" class="edit-col">Edit</th>
+                </tr>
+              </thead>
+              <tbody id="equipment-rows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel admin-panel" aria-labelledby="operators-heading">
+          <div class="panel-title">
+            <div>
+              <h2 id="operators-heading">Accounts and equipment assignments</h2>
+              <p id="operator-summary">Loading accounts…</p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="button primary" id="add-operator"><span data-icon="plus"></span>Add operator</button>
+            </div>
+          </div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable account list">
+            <table class="accounts-table">
+              <thead>
+                <tr>
+                  <th scope="col">Account</th>
+                  <th scope="col">Equipment access</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="edit-col">Edit</th>
+                </tr>
+              </thead>
+              <tbody id="operator-rows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel admin-panel" aria-label="Import browser-only records">
+          <div class="panel-title">
+            <div>
+              <h2>Import previous records</h2>
+              <p>Import a JSON backup exported from the original browser-only OEE Monitor app.</p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="button" id="choose-import"><span data-icon="upload"></span>Choose backup</button>
+              <input id="import-backup" type="file" accept=".json,application/json" hidden>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel admin-panel" id="branch-removal-panel" hidden>
+          <div class="panel-title">
+            <div>
+              <h2>Branch removal request</h2>
+              <p>The main administrator requested removal of this branch. Approval allows the main administrator to permanently delete branch data.</p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="button danger" id="approve-branch-delete">Approve deletion</button>
+            </div>
+          </div>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <!-- Activity / Timer Modal -->
+  <dialog id="activity-dialog" aria-labelledby="dialog-title">
+    <form id="activity-form">
+      <header class="modal-head">
+        <div>
+          <h2 id="dialog-title"></h2>
+          <p id="dialog-subtitle"></p>
+        </div>
+        <button type="button" class="icon-button" id="dialog-close" aria-label="Close" data-icon="close"></button>
+      </header>
+      <div class="modal-fields">
+        <p class="field-hint" id="stop-details" hidden></p>
+        <div class="field">
+          <span id="activity-label">Activity</span>
+          <div class="activity-chips" id="activity-chips" role="group" aria-label="Quick select activity"></div>
+          <select id="activity-type" class="sr-only" tabindex="-1" required></select>
+        </div>
+        <label class="field" id="activity-classification-field">Downtime type
+          <select id="activity-plan" required>
+            <option value="">Choose downtime type</option>
+            <option value="in">Planned downtime</option>
+            <option value="out">Unplanned downtime</option>
+          </select>
+          <small>Choose Planned or Unplanned for every non-production activity.</small>
+        </label>
+        <div class="date-fields" id="dialog-dates" hidden>
+          <label class="field">Started at<input type="datetime-local" id="activity-start" step="1"></label>
+          <label class="field">Ended at<input type="datetime-local" id="activity-end" step="1"></label>
+        </div>
+        <label class="field">Reason or notes <small>Optional</small>
+          <textarea id="activity-notes" rows="2" maxlength="500" placeholder="Enter a breakdown reason, die size, or shift notes"></textarea>
+        </label>
+        <p class="form-error" id="dialog-error" role="alert" hidden></p>
+      </div>
+      <footer class="modal-actions">
+        <button type="button" class="button danger" id="delete-entry" hidden>Delete entry</button>
+        <button type="button" class="button" id="dialog-cancel">Cancel</button>
+        <button type="submit" class="button primary" id="dialog-save"></button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Operator / Account Modal -->
+  <dialog id="operator-dialog" aria-labelledby="operator-dialog-title">
+    <form id="operator-form">
+      <header class="modal-head">
+        <div>
+          <h2 id="operator-dialog-title"></h2>
+          <p id="operator-dialog-subtitle"></p>
+        </div>
+        <button type="button" class="icon-button" id="operator-close" aria-label="Close" data-icon="close"></button>
+      </header>
+      <div class="modal-fields">
+        <label class="field" id="operator-username-field">Username
+          <input id="operator-username" autocomplete="off" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,31}" placeholder="e.g. pasta-shift2">
+        </label>
+        <label class="field" id="operator-role-field" hidden>Role
+          <select id="operator-role">
+            <option value="operator">Operator (assigned machines only)</option>
+            <option value="admin">Branch Sub-Administrator (full branch access)</option>
+          </select>
+        </label>
+        <label class="field">Display name
+          <input id="operator-name" maxlength="60" autocomplete="off" required placeholder="e.g. Pasta Line Operator">
+        </label>
+        <label class="field">
+          <span id="operator-password-label">New password</span>
+          <input type="password" id="operator-password" minlength="10" maxlength="128" autocomplete="new-password" placeholder="At least 10 characters">
+        </label>
+        <label class="check-field" id="operator-enabled-field">
+          <input type="checkbox" id="operator-enabled">Allow sign-in
+        </label>
+        <fieldset id="operator-assignments">
+          <legend>Assigned equipment</legend>
+          <div class="assignment-list" id="assignment-list"></div>
+        </fieldset>
+        <p class="form-error" id="operator-error" role="alert" hidden></p>
+      </div>
+      <footer class="modal-actions">
+        <button type="button" class="button danger" id="delete-operator" hidden>Delete operator</button>
+        <button type="button" class="button" id="operator-cancel">Cancel</button>
+        <button type="submit" class="button primary" id="operator-save">Save account</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Equipment Add / Edit Modal -->
+  <dialog id="equipment-dialog" aria-labelledby="equipment-dialog-title">
+    <form id="equipment-form">
+      <header class="modal-head">
+        <div>
+          <h2 id="equipment-dialog-title">Add equipment</h2>
+          <p id="equipment-dialog-subtitle">Create equipment for time tracking and OEE reporting.</p>
+        </div>
+        <button type="button" class="icon-button" id="equipment-close" aria-label="Close" data-icon="close"></button>
+      </header>
+      <div class="modal-fields">
+        <label class="field">Equipment name
+          <input id="equipment-name" maxlength="80" autocomplete="off" required placeholder="e.g. Mixer 01">
+        </label>
+        <label class="field" id="equipment-id-field">Equipment ID
+          <input id="equipment-id" maxlength="32" autocomplete="off" required placeholder="e.g. MX-01" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}">
+        </label>
+        <label class="field">Group
+          <select id="equipment-group" required>
+            <option value="Production">Production</option>
+            <option value="Packaging">Packaging</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+        <label class="field">Output unit
+          <input id="equipment-unit" maxlength="30" autocomplete="off" required placeholder="e.g. units or packs">
+        </label>
+        <p class="form-error" id="equipment-error" role="alert" hidden></p>
+      </div>
+      <footer class="modal-actions">
+        <button type="button" class="button" id="equipment-cancel">Cancel</button>
+        <button type="submit" class="button primary" id="equipment-save">Add equipment</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Add Product Run Name Modal -->
+  <dialog id="add-run-dialog" aria-labelledby="add-run-title">
+    <form id="add-run-form">
+      <header class="modal-head">
+        <div>
+          <h2 id="add-run-title">Add product run</h2>
+          <p id="add-run-subtitle">Enter a name for this product run before adding it to the shift.</p>
+        </div>
+        <button type="button" class="icon-button" id="add-run-close" aria-label="Close" data-icon="close"></button>
+      </header>
+      <div class="modal-fields">
+        <label class="field">Product run name
+          <input id="new-run-name" maxlength="80" autocomplete="off" required placeholder="e.g. Morning Shift Run, Batch A">
+        </label>
+        <p class="form-error" id="add-run-error" role="alert" hidden></p>
+      </div>
+      <footer class="modal-actions">
+        <button type="button" class="button" id="add-run-cancel">Cancel</button>
+        <button type="submit" class="button primary" id="add-run-confirm">Add product run</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Add Branch Onboarding Wizard Modal -->
+  <dialog id="branch-dialog" class="wide" aria-labelledby="branch-dialog-title">
+    <form id="branch-form" novalidate>
+      <header class="modal-head">
+        <div>
+          <h2 id="branch-dialog-title">Open new branch</h2>
+          <p id="branch-dialog-subtitle">Configure branch details, machines, and operators. Each branch keeps separate, non-overlapping time tracking.</p>
+        </div>
+        <button type="button" class="icon-button" id="branch-close" aria-label="Close" data-icon="close"></button>
+      </header>
+      <div class="wizard-steps" id="wizard-steps" aria-label="Branch setup progress">
+        <button type="button" class="wizard-step" data-step="1" aria-current="step"><span class="step-num">1</span><span>Branch &amp; Sub-Admin</span></button>
+        <button type="button" class="wizard-step" data-step="2"><span class="step-num">2</span><span>Machine Info</span></button>
+        <button type="button" class="wizard-step" data-step="3"><span class="step-num">3</span><span>Operator Info</span></button>
+      </div>
+      <div class="modal-fields">
+        <!-- Step 1: Branch & Sub-Admin -->
+        <div class="wizard-pane" id="branch-step-1">
+          <div class="wizard-grid">
+            <label class="field">Branch name<input id="branch-name" maxlength="80" required placeholder="e.g. Galle Packaging Plant"></label>
+            <label class="field">Branch ID<input id="branch-id" maxlength="31" required pattern="[a-z0-9][a-z0-9-]{1,30}" placeholder="e.g. galle"></label>
+            <label class="field">Sub-admin username<input id="branch-username" maxlength="32" required placeholder="e.g. galle-admin"></label>
+            <label class="field">Sub-admin password<input id="branch-password" type="password" minlength="10" maxlength="128" required placeholder="At least 10 characters"></label>
+          </div>
+          <p class="field-hint">No default machines or operators are created automatically. In the next steps you will define the exact machines and operators for this branch.</p>
+        </div>
+
+        <!-- Step 2: Machines -->
+        <div class="wizard-pane" id="branch-step-2" hidden>
+          <div class="wizard-pane-head">
+            <div>
+              <h3 class="modal-section-title">Branch machines</h3>
+              <p class="field-hint">Enter every machine operating in this branch. Machine timers and time logs are strictly isolated to this branch.</p>
+            </div>
+            <button type="button" class="button sm" id="wizard-add-machine"><span data-icon="plus"></span>Add machine</button>
+          </div>
+          <div class="wizard-list" id="wizard-machines"></div>
+        </div>
+
+        <!-- Step 3: Operators -->
+        <div class="wizard-pane" id="branch-step-3" hidden>
+          <div class="wizard-pane-head">
+            <div>
+              <h3 class="modal-section-title">Branch operators</h3>
+              <p class="field-hint">Create operator accounts for this branch and assign them to the machines defined in Step 2.</p>
+            </div>
+            <button type="button" class="button sm" id="wizard-add-operator"><span data-icon="plus"></span>Add operator</button>
+          </div>
+          <div class="wizard-list" id="wizard-operators"></div>
+          <div class="wizard-summary" id="wizard-summary"></div>
+        </div>
+
+        <p class="form-error" id="branch-error" role="alert" hidden></p>
+      </div>
+      <footer class="modal-actions">
+        <button type="button" class="button" id="branch-cancel">Cancel</button>
+        <button type="button" class="button" id="branch-back" hidden>Back</button>
+        <button type="button" class="button primary" id="branch-next">Next: Machine info</button>
+        <button type="submit" class="button primary" id="branch-save" hidden>Create branch</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Read-Only Branch Analysis Modal -->
+  <dialog id="branch-detail-dialog" class="xl" aria-labelledby="branch-detail-title">
+    <div>
+      <header class="modal-head">
+        <div>
+          <h2 id="branch-detail-title">Branch analysis</h2>
+          <p id="branch-detail-subtitle"></p>
+        </div>
+        <button type="button" class="icon-button" id="branch-detail-close" aria-label="Close" data-icon="close"></button>
+      </header>
+      <div class="modal-fields">
+        <div class="balance" id="branch-oee-strip"></div>
+        <div class="balance" id="branch-teep-strip"></div>
+        <div class="analysis-modal-deck">
+          <section class="analysis-card">
+            <div class="analysis-card-head">
+              <h3 class="modal-section-title">7-day branch OEE trend</h3>
+              <span class="field-hint">OEE, Availability, Performance, Quality</span>
+            </div>
+            <div class="svg-chart-box" id="branch-detail-trend"></div>
+            <div class="chart-legend-row" id="branch-detail-trend-legend"></div>
+          </section>
+          <section class="analysis-card">
+            <div class="analysis-card-head">
+              <h3 class="modal-section-title">Downtime Pareto (7 days)</h3>
+              <span class="field-hint">Top lost-time causes</span>
+            </div>
+            <div id="branch-detail-pareto"></div>
+          </section>
+        </div>
+        <div class="balance" id="branch-totals"></div>
+        <h3 class="modal-section-title">Product and packaging summary</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Product / package</th><th class="num">Target</th><th class="num">Produced</th><th class="num">Good</th><th class="num">Waste</th></tr></thead>
+            <tbody id="branch-product-rows"></tbody>
+          </table>
+        </div>
+        <h3 class="modal-section-title">Machine OEE &amp; production</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Machine</th><th class="num">Target</th><th class="num">Produced</th><th class="num">Good</th><th class="num">Waste</th><th class="num">Downtime</th><th class="num">Avail.</th><th class="num">Perf.</th><th class="num">Qual.</th><th class="num">OEE</th></tr></thead>
+            <tbody id="branch-machine-rows"></tbody>
+          </table>
+        </div>
+        <p class="form-error" id="branch-detail-error" hidden></p>
+      </div>
+      <footer class="modal-actions">
+        <button type="button" class="button danger" id="request-branch-delete" hidden>Request branch deletion</button>
+        <button type="button" class="button danger" id="delete-branch" hidden>Delete approved branch</button>
+        <button type="button" class="button primary" id="branch-detail-cancel">Close analysis</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/catalog.js"></script>
+  <script src="/analytics.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Runtime SQLite database and WAL files
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Local environment & logs
+.env
+*.log
+*.pid
+
+# Node & OS artifacts
+node_modules/
+runtime/
+node.exe
+.DS_Store
+Thumbs.db

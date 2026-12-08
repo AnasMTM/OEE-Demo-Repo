@@ -1,0 +1,73 @@
+======================================================================
+  OEE Monitor — Linux Quick Start
+======================================================================
+
+1. EXTRACT FIRST
+   Extract the archive (keeping the folder structure intact):
+
+     tar -xzf OEE_Monitor_Linux.tar.gz
+     cd oee-monitor
+
+   (Or if using the ZIP archive: unzip OEE_Monitor_Linux.zip && cd oee-monitor)
+
+2. START OEE MONITOR
+   Run one of the Linux launchers:
+
+     - ./start-oee-monitor.sh          (Local machine — opens browser on desktop Linux)
+     - ./start-on-plant-network.sh     (Plant LAN — listens on 0.0.0.0:8787)
+
+   * If scripts are not marked executable after copying via FAT32/NTFS USB:
+       chmod +x start-oee-monitor.sh start-on-plant-network.sh scripts/*.sh
+   * If Node.js 22.5+ is not installed yet (or your distro ships Node 18/20):
+       ./start-oee-monitor.sh will offer to download official portable
+       Node.js 24 LTS directly into ./runtime/bin/node
+       (SHA-256 verified, no sudo/root required).
+   * Optional configuration: copy .env.example to .env and adjust OEE_HOST,
+     OEE_PORT, OEE_TIME_ZONE, OEE_DATA_DIR, or HTTPS certs.
+
+3. RUN AS A BACKGROUND SERVICE (systemd)
+   For a dedicated Linux plant server (auto-start on boot):
+
+     - System-wide LAN service (recommended for plant servers):
+         sudo ./scripts/install-systemd-service.sh --system
+         sudo systemctl status oee-monitor
+         sudo journalctl -u oee-monitor -f
+
+     - Per-user background service (no sudo needed):
+         ./scripts/install-systemd-service.sh --user
+         systemctl --user status oee-monitor
+
+   Desktop Linux shortcut (optional):
+     ./scripts/install-desktop-entry.sh
+
+4. FIRST-TIME SETUP & BUILT-IN ACCOUNTS
+   Open http://127.0.0.1:8787 on the Linux machine running OEE Monitor
+   and choose an initial password (at least 10 characters).
+
+   * Headless SSH server tip:
+     First-time setup requires a loopback connection (127.0.0.1).
+     From your laptop, run:
+       ssh -L 8787:127.0.0.1:8787 <user>@<linux-server-ip>
+     Then open http://127.0.0.1:8787 in your local browser to finish setup.
+
+   Built-in accounts created on setup:
+     - admin        : Main HQ Administrator (All Production hierarchy,
+                      Plant Timeline, Analytics & TEEP, Pivot Table,
+                      read-only Branch Analysis)
+     - main-admin   : Main Branch Sub-Administrator (production setup)
+     - trial-admin  : Trial Branch Sub-Administrator (14 days of live sample data,
+                      Andon Scoreboard TV mode, Timeline, Analytics Hub, Pivot)
+     - trial-op1    : Trial Operator (TR-01 Machine Timer & Andon Scoreboard)
+     - trial-op2    : Trial Operator (TR-02 & TR-03 Machine Timer & Scoreboard)
+
+5. FIREWALL (PLANT LAN ACCESS)
+   When serving shop-floor tablets/PCs via ./start-on-plant-network.sh or systemd,
+   allow TCP port 8787 on your private LAN:
+     - Ubuntu / Debian (UFW):   sudo ufw allow 8787/tcp
+     - RHEL / Fedora / Rocky:   sudo firewall-cmd --permanent --add-port=8787/tcp && sudo firewall-cmd --reload
+
+6. KEEPING & BACKING UP DATA
+   - Press Ctrl+C (or `systemctl stop oee-monitor`) for a clean SQLite shutdown.
+   - All records live in ./data/oee.sqlite (unless OEE_DATA_DIR is set).
+   - To back up or migrate to another Linux host, stop OEE Monitor and copy
+     the entire oee-monitor folder (including data/).
